@@ -1,0 +1,89 @@
+[
+  {
+    "salt": "Paracetamol",
+    "strength": "500mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Paracetamol 500mg Tablet",
+    "priceApprox": 9,
+    "url": "https://janaushadhidava.com/medicine/2060/paracetamol-tablets-ip-1000-mg"
+  },
+  {
+    "salt": "Cetirizine",
+    "strength": "10mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Cetirizine 10mg Tablet",
+    "priceApprox": 12,
+    "url": "https://www.janaushadhilist.info/salt/cetirizine-10mg"
+  },
+  {
+    "salt": "Omeprazole",
+    "strength": "20mg",
+    "form": "Capsule",
+    "brand": "Jan Aushadhi Omeprazole 20mg Capsule",
+    "priceApprox": 10,
+    "url": "https://janaushadhidava.com/medicine/206/omeprazole-20mg-and-domperidone-10mg-capsules-ip"
+  },
+  {
+    "salt": "Pantoprazole",
+    "strength": "40mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Pantoprazole 40mg Tablet",
+    "priceApprox": 12
+  },
+  {
+    "salt": "Azithromycin",
+    "strength": "500mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Azithromycin 500mg Tablet",
+    "priceApprox": 18
+  },
+  {
+    "salt": "Amoxicillin",
+    "strength": "500mg",
+    "form": "Capsule",
+    "brand": "Jan Aushadhi Amoxicillin 500mg Capsule",
+    "priceApprox": 20
+  },
+  {
+    "salt": "Metformin",
+    "strength": "500mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Metformin 500mg Tablet",
+    "priceApprox": 12
+  },
+  {
+    "salt": "Amlodipine",
+    "strength": "5mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Amlodipine 5mg Tablet",
+    "priceApprox": 8
+  },
+  {
+    "salt": "Paracetamol",
+    "strength": "650mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Paracetamol 650mg Tablet",
+    "priceApprox": 10
+  },
+  {
+    "salt": "Metformin",
+    "strength": "1000mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Metformin 1000mg Tablet",
+    "priceApprox": 18
+  },
+  {
+    "salt": "Amlodipine",
+    "strength": "10mg",
+    "form": "Tablet",
+    "brand": "Jan Aushadhi Amlodipine 10mg Tablet",
+    "priceApprox": 12
+  },
+  {
+    "salt": "Paracetamol",
+    "strength": "250mg/5ml",
+    "form": "Syrup",
+    "brand": "Jan Aushadhi Paracetamol 250mg/5ml Syrup",
+    "priceApprox": 15
+  }
+]

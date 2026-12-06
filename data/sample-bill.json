@@ -1,0 +1,42 @@
+{
+  "documentType": "pharmacy_bill",
+  "lines": [
+    {
+      "rawText": "Calpol 500mg Tablet x10",
+      "brand": "Calpol",
+      "strength": "500mg",
+      "form": "Tablet",
+      "frequency": "twice daily",
+      "duration": "3 days",
+      "quantity": "10",
+      "pricePaid": 480,
+      "confidence": 0.94,
+      "notes": ""
+    },
+    {
+      "rawText": "Omez 20mg Capsule x15",
+      "brand": "Omez",
+      "strength": "20mg",
+      "form": "Capsule",
+      "frequency": "once daily",
+      "duration": "7 days",
+      "quantity": "15",
+      "pricePaid": 120,
+      "confidence": 0.91,
+      "notes": ""
+    },
+    {
+      "rawText": "Glycomet 500mg Tablet x10",
+      "brand": "Glycomet",
+      "strength": "500mg",
+      "form": "Tablet",
+      "frequency": "once daily",
+      "duration": "30 days",
+      "quantity": "10",
+      "pricePaid": 85,
+      "confidence": 0.96,
+      "notes": ""
+    }
+  ],
+  "warnings": ["Bill total includes GST 5%"]
+}

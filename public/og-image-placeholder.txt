@@ -1,0 +1,10 @@
+<!-- Placeholder for OG image - 1200x630 PNG generated programmatically -->
+This file is a placeholder for the Open Graph image.
+
+When deploying, replace this with a real 1200x630 PNG image showing:
+- Dawa Dost logo (text: "Dawa Dost")
+- Tagline: "You paid Rs 480. The same medicine costs Rs 90."
+- Medicine bottle icons
+- Clean teal/white color scheme
+
+Use a tool like https://og-image.vercel.sh or generate one programmatically.

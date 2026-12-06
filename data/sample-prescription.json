@@ -1,0 +1,30 @@
+{
+  "documentType": "prescription",
+  "lines": [
+    {
+      "rawText": "Amoxicillin 500mg Capsule",
+      "brand": "Amoxil",
+      "strength": "500mg",
+      "form": "Capsule",
+      "frequency": "twice daily",
+      "duration": "5 days",
+      "quantity": "10",
+      "pricePaid": 120,
+      "confidence": 0.96,
+      "notes": ""
+    },
+    {
+      "rawText": "Paracetamol 500mg Tablet",
+      "brand": "Crocin",
+      "strength": "500mg",
+      "form": "Tablet",
+      "frequency": "as needed",
+      "duration": "3 days",
+      "quantity": "15",
+      "pricePaid": 45,
+      "confidence": 0.94,
+      "notes": ""
+    }
+  ],
+  "warnings": ["Ensure no amoxicillin allergy before taking"]
+}

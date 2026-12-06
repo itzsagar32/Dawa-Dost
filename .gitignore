@@ -1,0 +1,48 @@
+.npm-cache/
+node_modules/
+.next/
+.env
+# Dawa Dost — never commit environment files or real keys
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Next.js
+.next/
+out/
+
+# Dependencies
+node_modules/
+
+# Raw source CSVs — do not commit
+data/raw/*.csv
+
+# Misc
+*.log
+npm-debug.log*
+.DS_Store
+.turbo/
+
+# Build artifacts
+.tsbuildinfo
+tsconfig.tsbuildinfo
+.next/
+out/
+
+# Local environment (never commit)
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env
+
+# Dependencies
+node_modules/
+
+.npm-cache/
+node_modules/
+.next/
+.env
+
