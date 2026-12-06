@@ -19,10 +19,11 @@ const UNSAFE_OUTPUT_PATTERNS = [
   /\b(stop taking|start taking|don.t take|do not take|switch to|change to|discontinue)\b/i,
 ];
 
-function checkSafetyGuard(raw: string): string | null {
+export function checkSafetyGuard(raw: string): string | null {
   const lower = raw.toLowerCase();
   for (const pattern of UNSAFE_OUTPUT_PATTERNS) {
-    if (pattern.test(lower)) return pattern.source;
+    const match = lower.match(pattern);
+    if (match) return match[0];
   }
   return null;
 }

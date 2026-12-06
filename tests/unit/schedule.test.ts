@@ -41,10 +41,9 @@ describe("schedule", () => {
     expect(day.night.medicines[0].withFood).toBe(true);
   });
 
-  test("unknown frequency does not guess (note added to morning slot)", () => {
-    const input = { brandName: "Paracetamol", composition: "paracetamol", frequency: "as needed" };
+  test("unknown frequency does not guess", () => {
+    const input = { brandName: "Paracetamol", composition: "paracetamol", frequency: "every other day" };
     const day = buildScheduleItem(input);
-    // Unknown frequency puts a note in the morning slot
     expect(day.morning.medicines[0].instructions).toContain("Ask your doctor how often");
   });
 
@@ -68,7 +67,7 @@ describe("schedule", () => {
   });
 
   test("hasUnknownFrequency detects unknown frequency", () => {
-    const input = { brandName: "Paracetamol", composition: "paracetamol", frequency: "as needed" };
+    const input = { brandName: "Paracetamol", composition: "paracetamol", frequency: "every other day" };
     const day = buildScheduleItem(input);
     const days = [day];
     expect(hasUnknownFrequency(days)).toBe(true);
