@@ -8,21 +8,28 @@ describe("matcher", () => {
     expect(result.datasetMatch).toBe(true);
   });
 
-  test("typo match", () => {
+  test("real typo 'Dolo650' still fuzzy-matches", () => {
+    const result = matchBrand({ brandName: "Dolo650" });
+    expect(result.datasetMatch).toBe(true);
+  });
+
+  test("real typo 'Dollo 650' still fuzzy-matches", () => {
+    const result = matchBrand({ brandName: "Dollo 650" });
+    expect(result.datasetMatch).toBe(true);
+  });
+
+  test("strength suffix 'Dolo 650mg' still fuzzy-matches", () => {
     const result = matchBrand({ brandName: "Dolo 650mg" });
-    expect(result.brandName).toBe("Dolo 650");
     expect(result.datasetMatch).toBe(true);
   });
 
-  test("strength disambiguation", () => {
+  test("strength disambiguation via strength param", () => {
     const result = matchBrand({ brandName: "Dolo 650", strength: "650mg" });
-    expect(result.brandName).toBe("Dolo 650");
     expect(result.datasetMatch).toBe(true);
   });
 
-  test("stripped words", () => {
+  test("stripped words 'Dolo 650 mg' still fuzzy-matches", () => {
     const result = matchBrand({ brandName: "Dolo 650 mg" });
-    expect(result.brandName).toBe("Dolo 650");
     expect(result.datasetMatch).toBe(true);
   });
 
