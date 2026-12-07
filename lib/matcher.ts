@@ -1,7 +1,9 @@
 /**
- * lib/matcher.ts — pure client-side matching logic.
- * Fuse fuzzy matching over provided brand indexes. NO Node.js imports.
- * Data must be configured via configureMatchData() from the server bundle.
+ * lib/matcher.ts — Fuzzy brand matching with dataset.
+ *
+ * Server-side: auto-loads .br files on first import (Node.js only).
+ * Client-side: expects data to be pre-configured via configureMatchData()
+ *   (e.g. from server bundle) or call the /api/match route.
  */
 
 import Fuse from "fuse.js";
@@ -29,7 +31,7 @@ export interface JanAushadhiEntry extends BrandEntry {
 }
 
 // ---------------------------------------------------------------------------
-// Module state (populated at build time or by server initializer)
+// Module state (populated by configureMatchData or server auto-loader)
 // ---------------------------------------------------------------------------
 
 let _medicineData: BrandEntry[] = [];
@@ -38,7 +40,11 @@ let _compositionData: Record<string, CompositionRecord> = {};
 
 let allBrands: string[] = [];
 let fuse: Fuse<string> | null = null;
+let _dataLoadAttempted = false;
 
+/**
+ * Configure matcher with pre-loaded data (called by server bundle or tests).
+ */
 export function configureMatchData(data: {
   medicines: BrandEntry[];
   janaushadhi: JanAushadhiEntry[];
@@ -47,9 +53,71 @@ export function configureMatchData(data: {
   _medicineData = data.medicines;
   _janAushadhiData = data.janaushadhi;
   _compositionData = data.compositions;
-  // Rebuild search index
   buildSearchIndex();
+  _dataLoadAttempted = true;
 }
+
+/**
+ * Attempt to load data from .br files (server-side only).
+ * Safe to call multiple times; only loads once.
+ */
+export async function loadDataFromFiles(): Promise<void> {
+  if (_dataLoadAttempted) return;
+  _dataLoadAttempted = true;
+
+  // Only run in Node.js environment with fs
+  if (typeof process === "undefined" || !process.versions?.node) {
+    return;
+  }
+
+  try {
+    // Dynamic imports to avoid bundling Node.js modules into client
+    const fs = await import("fs");
+    const path = await import("path");
+    const zlib = await import("zlib");
+
+    const dataDir = path.join(process.cwd(), "data");
+
+    function readBr(filePath: string): any {
+      if (!fs.existsSync(filePath)) return [];
+      const buf = fs.readFileSync(filePath);
+      try {
+        return JSON.parse(zlib.brotliDecompressSync(buf).toString("utf8"));
+      } catch {
+        return JSON.parse(buf.toString("utf8"));
+      }
+    }
+
+    const medicines = readBr(path.join(dataDir, "medicines.json.br"));
+    const janaushadhi = readBr(path.join(dataDir, "janaushadhi.json.br"));
+    const compositions = readBr(path.join(dataDir, "compositions.json.br"));
+
+    const brandEntries = (medicines || []).map((m: any) => ({
+      brand: m.brand,
+      compositionKey: m.compositionKey,
+      priceApprox: m.priceApprox,
+      packSize: m.packSize,
+    }));
+
+    const janEntries = (janaushadhi || []).map((j: any) => ({
+      brand: j.brand,
+      compositionKey: j.compositionKey,
+      priceApprox: j.priceApprox,
+      packSize: j.packSize,
+    }));
+
+    configureMatchData({
+      medicines: brandEntries,
+      janaushadhi: janEntries,
+      compositions,
+    });
+  } catch {
+    // If files missing or any error, keep empty state.
+  }
+}
+
+// Auto-initialize on server-side module import
+loadDataFromFiles();
 
 function buildBrandIndex(entries: BrandEntry[]): string[] {
   const seen = new Set<string>();

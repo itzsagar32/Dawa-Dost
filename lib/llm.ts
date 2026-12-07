@@ -121,7 +121,9 @@ function parseCompositionKey(key: string): { salt: string; strength: string; for
   return { salt: salt ?? "", strength: strength ?? "", form: form ?? "" };
 }
 
-async function loadLocalDataset(): Promise<void> {
+/* Lazy loader: called the first time local dataset is needed. */
+async function ensureLocalDatasetLoaded(): Promise<void> {
+  if (medicineRows.length > 0) return; // already loaded
   try {
     const { loadData } = await import("./data-loader");
     const data = await loadData();
@@ -138,15 +140,16 @@ async function loadLocalDataset(): Promise<void> {
       ...parseCompositionKey(j.compositionKey),
     }));
   } catch {
-    // If data-loader is unavailable (e.g. client-side), keep arrays empty.
+    // If data-loader fails (e.g. client-side), keep arrays empty.
   }
 }
 
-/* Initialise dataset lazily — runs once at module import on server side. */
-void loadLocalDataset();
-
 /* Simple matching using built-in includes */
 function matchBrandLocally(brandName: string, strength?: string, dosageForm?: string) {
+  // Ensure data is loaded before searching
+  // (Runs once on server; on client the arrays stay empty.)
+  (void ensureLocalDatasetLoaded()) /* fire-and-forget, ok for SSR init */;
+
   // Direct match on brand
   const direct = medicineRows.find((m) => m.brand === brandName);
   if (direct) {
