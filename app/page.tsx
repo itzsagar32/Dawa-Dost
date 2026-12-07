@@ -75,16 +75,27 @@ export default function Home() {
     setMode("upload");
   }, []);
 
-  // Local database fallback - immediately matches medicines from local data
-  const handleLocalMatch = useCallback((inputLines: ExtractLine[]) => {
-    const matches = matchAll(inputLines.map(l => ({
-      brandName: l.brand,
-      strength: l.strength,
-      dosageForm: l.form,
-    })));
-    
-    setMatchedData(matches);
-    setMode("results");
+  // Local database fallback - fetch from /api/match (data loaded on server)
+  const handleLocalMatch = useCallback(async (inputLines: ExtractLine[]) => {
+    try {
+      const res = await fetch("/api/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          medicines: inputLines.map((l) => ({
+            brandName: l.brand,
+            strength: l.strength,
+            dosageForm: l.form,
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error("Matching failed");
+      const data = await res.json();
+      setMatchedData(data.matches ?? []);
+      setMode("results");
+    } catch (err) {
+      setError("Matching failed. Please try again.");
+    }
   }, []);
 
   const handleImage = useCallback(
