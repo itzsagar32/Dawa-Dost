@@ -16,7 +16,6 @@ async function ensureTesseract(): Promise<any> {
   if (loadingPromise) return loadingPromise.then(() => tesseractModule);
 
   loadingPromise = (async () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const Tesseract = (await import("tesseract.js")).default;
     tesseractModule = Tesseract;
   })();

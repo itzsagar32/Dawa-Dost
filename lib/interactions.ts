@@ -82,16 +82,15 @@ function canonicalSalt(salt: string): string {
 }
 
 /**
- * Extract the set of canonical salts from a list of match items.
- * Each match's composition string is like "Paracetamol 500mg" or
- * "Omeprazole 20mg + Domperidone 10mg". We split on "+" and take the
- * first token of each part as the salt name.
+ * Extract the set of canonical salts from a match item's compositionKey.
+ * compositionKey format: "salt:strength+...|form" (e.g. "paracetamol:500mg|tablet")
+ * We take the part before ":" as the salt name for each "+"-separated component.
  */
 function saltsFromMatch(item: MatchItem): string[] {
   if (!item.composition) return [];
   return item.composition
     .split("+")
-    .map((part) => part.trim().split(/\s+/)[0])
+    .map((part) => part.trim().split(":")[0])
     .filter(Boolean)
     .map(canonicalSalt);
 }

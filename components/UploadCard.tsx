@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { t, getLang, setLang } from "@/lib/i18n";
 import { resizeAndCompress, isAcceptedFile } from "@/lib/image";
+import Image from "next/image";
 
 export interface UploadCardProps {
   onImage: (imageBase64: string) => void;
@@ -21,12 +22,12 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
   const [progress, setProgress] = useState<{ message: string; step: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const progressSteps = [
+  const progressSteps = useMemo(() => [
     t("previewTitle", lang),
     "Resizing image...",
     "Sending to AI...",
     "Reading medicines...",
-  ];
+  ], [lang]);
 
   const handleFiles = useCallback(
     async (files: FileList | null) => {
@@ -51,7 +52,7 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
       setProgress(null);
       // Do NOT auto-extract. User must click "Read my medicines".
     },
-    [onImage, progressSteps, lang]
+    [progressSteps]
   );
 
   const handleRead = useCallback(() => {
@@ -65,7 +66,7 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
       return;
     }
     onImage(base64);
-  }, [preview, onImage]);
+  }, [preview, onImage, progressSteps]);
 
   const handleRetake = useCallback(() => {
     setPreview(null);
@@ -162,7 +163,7 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
       ) : (
         // Preview + Read my medicines
         <div className="card">
-          <img
+          <Image
             src={preview ?? ""}
             alt={t("previewTitle", lang)}
             className="w-full h-64 object-cover rounded-xl bg-slate-100"

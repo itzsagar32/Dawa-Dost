@@ -105,7 +105,7 @@ export function ExtractionEditor({
                   <div className="flex flex-wrap gap-2 mt-2 text-sm text-slate-500">
                     {line.rawText && (
                       <span className="bg-slate-100 px-2 py-0.5 rounded text-xs">
-                        {t("rawText", lang)}: "{line.rawText}"
+                        {t("rawText", lang)}: &quot;{line.rawText}&quot;
                       </span>
                     )}
                     {line.strength && (

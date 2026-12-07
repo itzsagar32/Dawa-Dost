@@ -14,7 +14,7 @@ export default function AboutPage() {
         <h2 className="text-lg font-bold text-slate-800 mb-2">Problem</h2>
         <p className="text-slate-700 leading-relaxed">
           Many Indian families pay much more than needed for the same medicine,
-          and don't understand what their medicines do.
+          and do not understand what their medicines do.
         </p>
       </section>
 

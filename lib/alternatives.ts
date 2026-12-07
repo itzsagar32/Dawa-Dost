@@ -15,19 +15,21 @@ import { MatchItem } from "./schemas";
 import { buyLinkFor } from "./buyLinks";
 
 /**
- * Shape of a row from either dataset, extended with optional pack/manufacturer
- * fields that may or may not be present in the JSON.
+ * Shape of a row from either dataset (new compact format).
  */
 interface AltRow {
   brand: string;
-  composition: string;
-  salt: string;
-  strength: string;
-  form: string;
+  compositionKey: string;
   priceApprox: number;
-  janAushadhi: boolean;
-  packSize?: string;
+  packSize: string | null;
+}
+
+/**
+ * Extended row with optional fields added during candidate preparation.
+ */
+interface ExtendedAltRow extends AltRow {
   manufacturer?: string;
+  janAushadhi?: boolean;
 }
 
 export interface Alternative {
@@ -52,26 +54,16 @@ export interface AlternativesResult {
 }
 
 /**
- * Build a compositionKey from a medicine row: "salt:strength|form"
- * e.g. "paracetamol:500mg|tablet". Salts are lowercased/trimmed.
- */
-function compositionKeyFor(row: AltRow): string {
-  return `${normalize(row.salt)}:${normalize(row.strength)}|${normalize(row.form)}`;
-}
-
-/**
  * Try to parse a pack count from brand / pack size text.
  * Matches patterns like "x10", "10 tablets", "10s", "strip of 10".
  * Returns null when not parseable.
  */
-function parsePackCount(brand: string, packSize?: string): number | null {
+function parsePackCount(brand: string, packSize?: string | null): number | null {
   const text = (packSize ?? brand).toLowerCase();
 
-  // "10 tablets", "10 capsule", "10s", "strip of 10", "pack of 10"
   const m = text.match(/(\d+)\s*(tablet|capsule|s|strip|pack|pcs?|pc\b)/);
   if (m) return parseInt(m[1], 10);
 
-  // "x10"
   const m2 = text.match(/x(\d+)\b/);
   if (m2) return parseInt(m2[1], 10);
 
@@ -93,15 +85,15 @@ export function findAlternatives(
     return {
       alternatives: [],
       message: "No same-composition alternative found in our data.",
-      referencePrice: userPaidPrice ?? null,
+      referencePrice: userPaidPrice ?? matched.priceApprox ?? null,
       referencePackSize: null,
     };
   }
 
   // Locate the source row in our dataset to get salt/strength/form/packSize.
-  const sourceRow = medicineIndex.find((m) => normalize(m.brand) === normalize(matched.brandName)) as
-    | AltRow
-    | undefined;
+  const sourceRow = medicineIndex.find(
+    (m) => m.brand.toLowerCase() === matched.brandName.toLowerCase()
+  ) as AltRow | undefined;
   if (!sourceRow) {
     return {
       alternatives: [],
@@ -111,29 +103,28 @@ export function findAlternatives(
     };
   }
 
-  const refKey = compositionKeyFor(sourceRow);
+  const refKey = matched.composition;
   const refPackCount = parsePackCount(sourceRow.brand, sourceRow.packSize);
   const refPackSize = sourceRow.packSize ?? null;
   // What the user paid (from bill) is the baseline for savings.
   const referencePrice = userPaidPrice ?? matched.priceApprox ?? sourceRow.priceApprox;
 
   // Combine both datasets into one candidate list.
-  const janRows: AltRow[] = (janAushadhiIndex as AltRow[]).map((j) => ({
+  const janRows: ExtendedAltRow[] = (janAushadhiIndex as AltRow[]).map((j) => ({
     ...j,
     janAushadhi: true,
     manufacturer: "Jan Aushadhi",
   }));
-  const candidates: AltRow[] = [...(medicineIndex as AltRow[]), ...janRows];
+  const candidates: ExtendedAltRow[] = [...(medicineIndex as AltRow[]), ...janRows];
 
-  const alternatives = candidates
-    .filter((c) => normalize(c.brand) !== normalize(sourceRow.brand)) // exclude same product
-    .filter((c) => compositionKeyFor(c) === refKey) // same compositionKey
+  const ranked = candidates
+    .filter((c) => c.brand.toLowerCase() !== matched.brandName.toLowerCase()) // exclude same product
+    .filter((c) => c.compositionKey === refKey) // same compositionKey
     .map((c): Alternative => {
       const packCount = parsePackCount(c.brand, c.packSize);
       const packSizeEqual =
         refPackSize && c.packSize ? normalize(refPackSize) === normalize(c.packSize) : false;
-      const packSizeDiffers =
-        refPackSize && c.packSize && !packSizeEqual;
+      const packSizeDiffers = refPackSize && c.packSize && !packSizeEqual;
 
       const pricePerUnit = packCount ? c.priceApprox / packCount : null;
       const refPricePerUnit = refPackCount ? referencePrice / refPackCount : null;
@@ -160,14 +151,28 @@ export function findAlternatives(
         buyLink: buyLinkFor(c.brand),
       };
     })
-    // Only include alternatives we can fairly compare (same pack size or unit price).
-    .filter((a) => !a.packSizeDiffers)
     // Cheapest first by price per unit, then by pack price.
     .sort(
       (a, b) =>
         (a.pricePerUnit ?? a.priceApprox) - (b.pricePerUnit ?? b.priceApprox)
-    )
-    .slice(0, 3);
+    );
+
+  const alternatives = ranked.slice(0, 3);
+
+  // Always surface a Jan Aushadhi option when one exists for this composition,
+  // even if it is not among the three absolute cheapest brands.
+  const cheapestJan = ranked.find((a) => a.janAushadhi);
+  if (cheapestJan && !alternatives.some((a) => a.janAushadhi)) {
+    if (alternatives.length < 3) {
+      alternatives.push(cheapestJan);
+    } else {
+      alternatives[alternatives.length - 1] = cheapestJan;
+      alternatives.sort(
+        (a, b) =>
+          (a.pricePerUnit ?? a.priceApprox) - (b.pricePerUnit ?? b.priceApprox)
+      );
+    }
+  }
 
   const result: AlternativesResult = {
     alternatives,

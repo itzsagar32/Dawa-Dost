@@ -25,8 +25,18 @@ function t(key: string, lang: Lang): string {
 }
 
 export default function Home() {
-  const [consentAccepted, setConsentAccepted] = useState<boolean | null>(null);
-  const [lang, setLangState] = useState<Lang>("en");
+  const [consentAccepted, setConsentAccepted] = useState<boolean | null>(
+    null
+  );
+  const [lang, setLangState] = useState<Lang>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(LANG_KEY);
+        if (stored && ["en", "hi", "bn"].includes(stored)) return stored as Lang;
+      } catch {}
+    }
+    return "en";
+  });
   const [mode, setMode] = useState<Mode>("upload");
   const [error, setError] = useState<string | null>(null);
   const [quotaError, setQuotaError] = useState(false);
@@ -35,28 +45,16 @@ export default function Home() {
   const [lines, setLines] = useState<ExtractLine[]>([]);
   const [documentType, setDocumentType] = useState<string>("");
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [sessionApiKey, setSessionApiKey] = useState<string | null>(null);
+  const [sessionApiKey, setSessionApiKey] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return sessionStorage.getItem(API_KEY_STORAGE_KEY);
+      } catch {}
+    }
+    return null;
+  });
   const [isManualMode, setIsManualMode] = useState(false);
   const [matchedData, setMatchedData] = useState<any[]>([]);
-
-  // Read persisted values on mount (useEffect to avoid hydration mismatch)
-  useEffect(() => {
-    // Consent: show on every new session - don't auto-accept from old localStorage
-    // This prevents the modal from disappearing without user click
-    setConsentAccepted(null);
-
-    // Read language
-    try {
-      const stored = localStorage.getItem(LANG_KEY);
-      if (stored) setLangState(stored as Lang);
-    } catch {}
-
-    // Read session API key
-    try {
-      const stored = sessionStorage.getItem(API_KEY_STORAGE_KEY);
-      if (stored) setSessionApiKey(stored);
-    } catch {}
-  }, []);
 
   const handleAccept = useCallback(() => {
     try {

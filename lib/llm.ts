@@ -2,7 +2,7 @@
  * lib/llm.ts — the ONLY file allowed to call an AI provider.
  *
  * callLLM supports two modes:
- *  - useLocalDataset: true  → fully offline, uses dataset JSON files.
+ *  - useLocalDataset: true  → fully offline, uses dataset JSON files loaded via data-loader.
  *  - useLocalDataset: false → uses Gemini (or fallback) via API.
  */
 
@@ -10,8 +10,6 @@ import { z, ZodSchema } from "zod";
 import { GeminiProvider } from "./providers/gemini";
 import { FallbackProvider } from "./providers/fallback";
 import { TaskName, taskSchemas } from "./schemas";
-
-/* eslint-disable */
 
 const UNSAFE_OUTPUT_PATTERNS = [
   /\b(rs|rupee|₹|price|cost|expensive|cheap|affordable|money|paid)\b/i,
@@ -92,36 +90,62 @@ function buildFallbackProvider(): LLMProvider | null {
 
 /* ---------- LOCAL DATASET MODE ---------- */
 
-interface LocalMedicine {
+let medicineRows: Array<{
   brand: string;
-  composition: string;
+  compositionKey: string;
+  priceApprox: number;
+  packSize: string | null;
   salt: string;
   strength: string;
   form: string;
-  priceApprox: number;
   janAushadhi: boolean;
-}
+}> = [];
 
-interface LocalJanAushadhi {
+let janRows: Array<{
+  brand: string;
+  compositionKey: string;
+  priceApprox: number;
+  packSize: string | null;
   salt: string;
   strength: string;
   form: string;
-  brand: string;
-  priceApprox: number;
+}> = [];
+
+/* Parse compositionKey like "paracetamol:500mg|tablet" into salt/strength/form */
+function parseCompositionKey(key: string): { salt: string; strength: string; form: string } {
+  // Format: "salt:strength|form" or "salt1:str1+salt2:str2|form"
+  const [saltsPart, form] = key.split("|");
+  const salts = saltsPart.split("+");
+  const firstSalt = salts[0];
+  const [salt, strength] = firstSalt.split(":");
+  return { salt: salt ?? "", strength: strength ?? "", form: form ?? "" };
 }
 
-/* Load dataset JSON (imported statically — bundler handles JSON) */
-import medicineData from "../data/medicines.json";
-import janAushadhiData from "../data/janaushadhi.json";
+async function loadLocalDataset(): Promise<void> {
+  try {
+    const { loadData } = await import("./data-loader");
+    const data = await loadData();
 
-const medicineRows = (medicineData as LocalMedicine[]) ?? [];
-const janRows = (janAushadhiData as LocalJanAushadhi[]) ?? [];
+    // Expand compact format to include parsed salt/strength/form
+    medicineRows = (data.medicines ?? []).map((m) => ({
+      ...m,
+      ...parseCompositionKey(m.compositionKey),
+      janAushadhi: false,
+    }));
 
-function normalize(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+    janRows = (data.janaushadhi ?? []).map((j) => ({
+      ...j,
+      ...parseCompositionKey(j.compositionKey),
+    }));
+  } catch {
+    // If data-loader is unavailable (e.g. client-side), keep arrays empty.
+  }
 }
 
-/* Simple Fuse-like matching using built-in includes */
+/* Initialise dataset lazily — runs once at module import on server side. */
+void loadLocalDataset();
+
+/* Simple matching using built-in includes */
 function matchBrandLocally(brandName: string, strength?: string, dosageForm?: string) {
   // Direct match on brand
   const direct = medicineRows.find((m) => m.brand === brandName);
@@ -130,7 +154,7 @@ function matchBrandLocally(brandName: string, strength?: string, dosageForm?: st
     return {
       brandName,
       datasetMatch: true,
-      composition: direct.composition,
+      composition: direct.compositionKey,
       priceApprox: direct.priceApprox,
       janAushadhi: direct.janAushadhi || Boolean(jan),
       note: jan ? "A Jan Aushadhi generic is available for this composition." : undefined,
@@ -144,7 +168,7 @@ function matchBrandLocally(brandName: string, strength?: string, dosageForm?: st
       return {
         brandName,
         datasetMatch: true,
-        composition: m.composition,
+        composition: m.compositionKey,
         priceApprox: m.priceApprox,
         janAushadhi: m.janAushadhi || Boolean(jan),
         note: jan ? "A Jan Aushadhi generic is available for this composition." : undefined,
@@ -162,10 +186,14 @@ function matchBrandLocally(brandName: string, strength?: string, dosageForm?: st
   };
 }
 
-function findJanAushadhiLocally(salt: string, strength: string, form: string): LocalJanAushadhi | undefined {
+function findJanAushadhiLocally(salt: string, strength: string, form: string) {
   return janRows.find(
     (j) => normalize(j.salt) === normalize(salt) && normalize(j.strength) === normalize(strength) && normalize(j.form) === normalize(form)
   );
+}
+
+function normalize(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, "").trim();
 }
 
 /* Simple local explanation template */

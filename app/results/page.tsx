@@ -5,6 +5,7 @@ import { MedicineCard } from "@/components/MedicineCard";
 import { SavingsBanner } from "@/components/SavingsBanner";
 import { ScheduleView } from "@/components/ScheduleView";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { useRouter } from "next/navigation";
 import { setLang, getLang, t, type Lang } from "@/lib/i18n";
 import { matchAll } from "@/lib/matcher";
 import { buildSchedule } from "@/lib/schedule";
@@ -29,7 +30,6 @@ interface MatchResult {
   note?: string;
 }
 
-
 interface Explanation {
   plainName: string;
   usedFor: string[];
@@ -44,13 +44,42 @@ interface Explanation {
   cautions: string[];
 }
 
+// Lazy initializers to read from sessionStorage on client-side only
+function getInitialExtract(): { lines: ExtractedLine[]; documentType?: string } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem("dawa-dost-extract");
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function getInitialMatches(): MatchResult[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const matchRaw = sessionStorage.getItem("dawa-dost-match");
+    if (!matchRaw) return [];
+    const parsed = JSON.parse(matchRaw) as { matches: MatchResult[] };
+    return parsed.matches ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function computeInteractions(matches: MatchResult[]): Array<{ medicines: string[]; severity: "major" | "moderate"; why: string; advice: string }> {
+  return findInteractions(matches.map((m) => ({ ...m, janAushadhi: m.janAushadhi ?? false })));
+}
+
 export default function ResultsPage() {
+  const router = useRouter();
   const [lang, setLangState] = useState<Lang>("en");
 
-  const [extract, setExtract] = useState<{ lines: ExtractedLine[]; documentType?: string } | null>(null);
-  const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [extract, setExtract] = useState<{ lines: ExtractedLine[]; documentType?: string } | null>(getInitialExtract);
+  const [matches, setMatches] = useState<MatchResult[]>(getInitialMatches);
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
-  const [interactions, setInteractions] = useState<Array<{ medicines: string[]; severity: "major" | "moderate"; why: string; advice: string }>>([]);
+  const [interactions] = useState<Array<{ medicines: string[]; severity: "major" | "moderate"; why: string; advice: string }>>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,72 +93,47 @@ export default function ResultsPage() {
     }
   }, [lang]);
 
+  // Fetch explanations when matches are available (async, setState after await)
   useEffect(() => {
-    const raw = sessionStorage.getItem("dawa-dost-extract");
-    const matchRaw = sessionStorage.getItem("dawa-dost-match");
-    if (!raw) {
-      setError(t("errorReadTitle", lang));
-      return;
-    }
-    try {
-      const data = JSON.parse(raw) as { lines: ExtractedLine[]; documentType?: string };
-      setExtract(data);
-
-      let matched: MatchResult[] = [];
-      if (matchRaw) {
-        const parsed = JSON.parse(matchRaw) as { matches: MatchResult[] };
-        matched = parsed.matches ?? [];
-      } else {
-        matched = matchAll(
-          data.lines.map((m) => ({
-            brandName: m.brand,
-            strength: m.strength,
-            dosageForm: m.form,
-          }))
-        );
+    if (matches.length === 0) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch("/api/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            medicines: matches.filter((m) => m.datasetMatch).map((m) => ({
+              brandName: m.brandName,
+              composition: m.composition ?? "",
+              compositionKey: m.composition ? m.composition.toLowerCase().replace(/[^a-z0-9+]/g, "") : "",
+            })),
+            lang,
+          }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const map: Record<string, Explanation> = {};
+        for (const exp of data.explanations ?? []) {
+          map[exp.compositionKey ?? exp.brandName] = exp;
+        }
+        if (!cancelled) setExplanations(map);
+      } catch {
+        // Explanations are optional — don't block the page
       }
-      setMatches(matched);
-            setInteractions(
-        findInteractions(
-          matched.map((m) => ({ ...m, janAushadhi: m.janAushadhi ?? false }))
-        )
-      );
-;
-      fetchExplanations(matched, lang);
-    } catch {
-      setError(t("errorReadTitle", lang));
-    }
-  }, [lang]);
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [matches, lang]);
 
-  const fetchExplanations = useCallback(async (matched: MatchResult[], lang: Lang) => {
-    try {
-      const res = await fetch("/api/explain", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          medicines: matched.filter((m) => m.datasetMatch).map((m) => ({
-            brandName: m.brandName,
-            composition: m.composition ?? "",
-            compositionKey: m.composition ? m.composition.toLowerCase().replace(/[^a-z0-9+]/g, "") : "",
-          })),
-          lang,
-        }),
-      });
-      if (!res.ok) throw new Error("Explanation failed");
-      const data = await res.json();
-      const map: Record<string, Explanation> = {};
-      for (const exp of data.explanations ?? []) {
-        map[exp.compositionKey ?? exp.brandName] = exp;
-      }
-      setExplanations(map);
-    } catch {
-      // Explanations are optional — don't block the page
-    }
-  }, []);
+  // Compute interactions derived from matches
+  const computedInteractions = useMemo(() => computeInteractions(matches), [matches]);
 
   const handleBack = useCallback(() => {
-    window.location.href = "/";
-  }, []);
+    router.push("/");
+  }, [router]);
 
   const scheduleDays = useMemo(() => {
     if (!extract) return [];
@@ -198,7 +202,7 @@ export default function ResultsPage() {
               <SavingsBanner lines={savingsLines} lang={lang} />
             )}
 
-            {interactions.length > 0 && (
+            {computedInteractions.length > 0 && (
               <section className="p-4 rounded-xl border border-amber-200 bg-amber-50">
                 <h3 className="font-bold text-amber-900 mb-2 flex items-center gap-2">
                   <span className="text-xl">⚠</span>
@@ -206,7 +210,7 @@ export default function ResultsPage() {
                 </h3>
                 <p className="text-sm text-amber-800 mb-3">{t("interactionsIntro", lang)}</p>
                 <ul className="space-y-2">
-                  {interactions.map((w, i) => (
+                  {computedInteractions.map((w, i) => (
                     <li key={i} className="flex items-start gap-2 p-2 rounded bg-white border border-amber-100">
                       <span className={`text-xs font-bold ${interactionClass(w.severity)}`}>
                         {w.severity === "major" ? "Major" : "Moderate"}
@@ -230,7 +234,7 @@ export default function ResultsPage() {
               const expKey = match?.composition ? match.composition.toLowerCase().replace(/[^a-z0-9+]/g, "") : "";
               const explanation = explanations[expKey];
               return (
-                                <MedicineCard
+                <MedicineCard
                   key={i}
                   brandName={med.brand}
                   confidence={med.confidence}
@@ -268,4 +272,3 @@ export default function ResultsPage() {
     </main>
   );
 }
-

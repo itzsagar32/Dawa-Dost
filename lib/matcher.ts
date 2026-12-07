@@ -1,76 +1,101 @@
 /**
- * lib/matcher.ts — matches extracted brand names to our dataset.
- * Composition and price come ONLY from the dataset. The LLM never invents them.
+ * lib/matcher.ts — pure client-side matching logic.
+ * Fuse fuzzy matching over provided brand indexes. NO Node.js imports.
+ * Data must be configured via configureMatchData() from the server bundle.
  */
 
 import Fuse from "fuse.js";
 import { MatchItem } from "./schemas";
 
-// Dataset types (mirrors generated medicines.json / janaushadhi.json)
-// Composition and price come ONLY from these JSON files — never from LLM memory.
-interface MedicineRow {
+// ---------------------------------------------------------------------------
+// Types for the data format
+// ---------------------------------------------------------------------------
+
+export interface BrandEntry {
   brand: string;
-  composition: string;
-  salt: string;
-  strength: string;
-  form: string;
+  compositionKey: string;
   priceApprox: number;
-  janAushadhi: boolean;
-  uses?: string[];
-  sideEffects?: string[];
-  takeWithFood?: string;
+  packSize: string | null;
 }
 
-interface JanAushadhiRow {
-  salt: string;
-  strength: string;
+export interface CompositionRecord {
+  salts: string[];
+  strengths: string[];
   form: string;
-  brand: string;
-  priceApprox: number;
+}
+
+export interface JanAushadhiEntry extends BrandEntry {
   url?: string;
 }
 
-// Loaded at runtime from the JSON files built by scripts/build-data.ts.
-import medicineData from "../data/medicines.json";
-import janAushadhiData from "../data/janaushadhi.json";
+// ---------------------------------------------------------------------------
+// Module state (populated at build time or by server initializer)
+// ---------------------------------------------------------------------------
 
-const medicineIndex: MedicineRow[] = medicineData;
-const janAushadhiIndex: JanAushadhiRow[] = janAushadhiData;
+let _medicineData: BrandEntry[] = [];
+let _janAushadhiData: JanAushadhiEntry[] = [];
+let _compositionData: Record<string, CompositionRecord> = {};
 
-const fuse = new Fuse(medicineIndex, {
-  keys: ["brand", "salt", "composition"],
-  threshold: 0.35,
-  includeScore: true,
-});
+let allBrands: string[] = [];
+let fuse: Fuse<string> | null = null;
 
-// Base URL for Jan Aushadhi medicine details
-const JANAUSHADHI_BASE_URL = "https://janaushadhidava.com";
+export function configureMatchData(data: {
+  medicines: BrandEntry[];
+  janaushadhi: JanAushadhiEntry[];
+  compositions: Record<string, CompositionRecord>;
+}): void {
+  _medicineData = data.medicines;
+  _janAushadhiData = data.janaushadhi;
+  _compositionData = data.compositions;
+  // Rebuild search index
+  buildSearchIndex();
+}
 
-// Confirmed format: /medicine/<numeric-id>/<slug>-ip-<dosage>-mg
-// e.g. /medicine/2060/paracetamol-tablets-ip-1000-mg
-// Since we don't have access to their internal ID database, we use a search URL
-// that works for any medicine: /search?q=<slug>
+function buildBrandIndex(entries: BrandEntry[]): string[] {
+  const seen = new Set<string>();
+  for (const e of entries) {
+    seen.add(e.brand.toLowerCase());
+  }
+  return Array.from(seen);
+}
 
-function makeSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .trim();
+function buildSearchIndex(): void {
+  allBrands = [
+    ...buildBrandIndex(_medicineData),
+    ...buildBrandIndex(_janAushadhiData),
+  ];
+  fuse = new Fuse(allBrands, {
+    threshold: 0.35,
+    includeScore: true,
+    minMatchCharLength: 2,
+  });
 }
 
 export function normalize(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
 }
 
-export function findJanAushadhi(salt: string, strength: string, form: string): JanAushadhiRow | undefined {
+function findComposition(compKey: string): CompositionRecord | undefined {
+  return _compositionData[compKey];
+}
+
+function findJanAushadhi(
+  salt: string,
+  strength: string,
+  form: string
+): JanAushadhiEntry | undefined {
   const nSalt = normalize(salt);
   const nStrength = normalize(strength);
   const nForm = normalize(form);
-  return janAushadhiIndex.find(
-    (j) => normalize(j.salt) === nSalt && normalize(j.strength) === nStrength && normalize(j.form) === nForm
-  );
+  return _janAushadhiData.find((j) => {
+    const comp = findComposition(j.compositionKey);
+    if (!comp) return false;
+    return (
+      comp.salts.some((s) => normalize(s) === nSalt) &&
+      comp.strengths.some((s) => normalize(s) === nStrength) &&
+      normalize(comp.form) === nForm
+    );
+  });
 }
 
 export interface MatchOptions {
@@ -79,9 +104,24 @@ export interface MatchOptions {
   dosageForm?: string;
 }
 
+/**
+ * Match a single brand name against the dataset.
+ */
 export function matchBrand(opts: MatchOptions): MatchItem {
-  const { brandName, strength, dosageForm } = opts;
+  const { brandName } = opts;
 
+  if (!fuse) {
+    return {
+      brandName,
+      datasetMatch: false,
+      janAushadhi: false,
+      janAushadhiUrl: undefined,
+      janAushadhiSlug: undefined,
+      note: "We could not find this medicine in our dataset.",
+    };
+  }
+
+  // Fuse search on unique brand names
   const results = fuse.search(brandName);
   if (!results.length) {
     return {
@@ -94,26 +134,47 @@ export function matchBrand(opts: MatchOptions): MatchItem {
     };
   }
 
-  const best = results[0].item!;
-  const jan = findJanAushadhi(best.salt, best.strength, best.form);
+  const bestBrandName = results[0].item as string;
 
-  // Use the URL directly from the dataset if available, otherwise construct it
+  // Find the full entry for this brand (match exact or case-insensitive)
+  const bestEntry: BrandEntry | undefined = _medicineData.find(
+    (e) => e.brand.toLowerCase() === bestBrandName.toLowerCase()
+  ) ?? _janAushadhiData.find(
+    (e) => e.brand.toLowerCase() === bestBrandName.toLowerCase()
+  );
+
+  if (!bestEntry) {
+    return {
+      brandName,
+      datasetMatch: false,
+      janAushadhi: false,
+      janAushadhiUrl: undefined,
+      janAushadhiSlug: undefined,
+      note: "We could not find this medicine in our dataset.",
+    };
+  }
+
+  const comp = findComposition(bestEntry.compositionKey);
+  const firstSalt = comp?.salts[0] ?? "";
+  const firstStrength = comp?.strengths[0] ?? "";
+  const form = comp?.form ?? "unknown";
+
+  const jan = findJanAushadhi(firstSalt, firstStrength, form);
+
   let janAushadhiUrl: string | undefined;
-  if (jan?.url) {
-    janAushadhiUrl = jan.url;
-  } else {
-    const saltSlug = makeSlug(best.salt);
-    const formSlug = makeSlug(best.form);
-    const strengthNum = best.strength.replace(/\D/g, "");
-    janAushadhiUrl = `${JANAUSHADHI_BASE_URL}/search?q=${saltSlug}-${formSlug}-ip-${strengthNum}-mg`;
+  if (jan) {
+    const saltSlug = firstSalt.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, "-");
+    const formSlug = form.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, "-");
+    const strengthNum = firstStrength.replace(/\D/g, "");
+    janAushadhiUrl = `https://janaushadhidava.com/search?q=${saltSlug}-${formSlug}-ip-${strengthNum}-mg`;
   }
 
   return {
     brandName,
     datasetMatch: true,
-    composition: best.composition,
-    priceApprox: best.priceApprox,
-    janAushadhi: best.janAushadhi || Boolean(jan),
+    composition: bestEntry.compositionKey,
+    priceApprox: bestEntry.priceApprox,
+    janAushadhi: Boolean(jan),
     janAushadhiSlug: jan?.url ?? undefined,
     janAushadhiUrl: janAushadhiUrl,
     note: jan
@@ -122,8 +183,14 @@ export function matchBrand(opts: MatchOptions): MatchItem {
   };
 }
 
-export function matchAll(lines: Array<{ brandName: string; strength?: string; dosageForm?: string }>): MatchItem[] {
+/**
+ * Match all provided brand names.
+ */
+export function matchAll(
+  lines: Array<{ brandName: string; strength?: string; dosageForm?: string }>
+): MatchItem[] {
   return lines.map((l) => matchBrand(l));
 }
 
-export { medicineIndex, janAushadhiIndex };
+// Export indices for alternatives module
+export { _medicineData as medicineIndex, _janAushadhiData as janAushadhiIndex, _compositionData as compositionIndex };
