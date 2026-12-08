@@ -3,7 +3,8 @@ import { Inter } from "next/font/google";
 import "./global.css";
 import { DisclaimerBar } from "@/components/DisclaimerBar";
 import { EmergencyBanner } from "@/components/EmergencyBanner";
-import { getLang } from "@/lib/i18n";
+import { getLang, setLang } from "@/lib/i18n";
+import { useEffect } from "react";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
@@ -34,6 +35,12 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Keep <html lang> in sync with the selected language (setLang also sets it).
+  const currentLang = getLang();
+  useEffect(() => {
+    document.documentElement.lang = currentLang;
+  }, [currentLang]);
+
   return (
     <html lang={getLang()} className={inter.variable}>
       <body className={["min-h-screen bg-teal-50 text-slate-900", inter.className].join(" ")}>

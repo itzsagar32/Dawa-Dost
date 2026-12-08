@@ -8,8 +8,7 @@ export const metadata: Metadata = {
   description: "About Dawa Dost — how it works, data sources, limitations, and privacy.",
 };
 
-export default function AboutPage() {
-  const lang: Lang = "en";
+export default function AboutPage({ lang = "en" }: { lang?: Lang }) {
   return (
     <main className="min-h-screen px-4 py-8 max-w-3xl mx-auto">
       <h1 className="text-2xl font-bold text-slate-900 mb-6">About Dawa Dost</h1>

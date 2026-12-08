@@ -15,6 +15,12 @@
   body {
     @apply bg-teal-50 text-slate-900 antialiased;
     min-height: 100vh;
+    /* Professional healthcare background: subtle cross/medicine motif */
+    background-image:
+      radial-gradient(circle at 12% 20%, rgba(16, 185, 129, 0.06) 0%, transparent 50%),
+      radial-gradient(circle at 88% 80%, rgba(20, 83, 80, 0.05) 0%, transparent 45%),
+      linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(240,249,247,0.8) 100%);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4 {
@@ -33,15 +39,15 @@
   }
 
   .card {
-    @apply bg-white rounded-2xl shadow-sm border border-teal-100 p-6 mb-4;
+    @apply bg-white rounded-2xl shadow-sm border border-teal-100 p-6 mb-4 transition-shadow duration-200 hover:shadow-md;
   }
 
   .btn-primary {
-    @apply bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl px-8 py-4 text-lg min-h-[56px] transition-colors;
+    @apply bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl px-8 py-4 text-lg min-h-[56px] transition-all active:scale-95;
   }
 
   .btn-secondary {
-    @apply bg-white border border-teal-300 text-teal-700 font-semibold rounded-xl px-8 py-4 text-lg min-h-[56px] transition-colors hover:bg-teal-50;
+    @apply bg-white border border-teal-300 text-teal-700 font-semibold rounded-xl px-8 py-4 text-lg min-h-[56px] transition-all hover:bg-teal-50 active:scale-95;
   }
 }
 

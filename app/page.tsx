@@ -386,20 +386,6 @@ function ResultsView({
         );
       })}
 
-      <div className="flex gap-3 pt-4">
-        <button
-          onClick={onBack}
-          className="btn-secondary flex-1"
-        >
-          {tr("trySampleRx")}
-        </button>
-        <button
-          onClick={onBack}
-          className="btn-secondary flex-1"
-        >
-          {tr("trySampleBill")}
-        </button>
-      </div>
     </div>
   );
 }

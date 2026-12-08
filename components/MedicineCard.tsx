@@ -65,6 +65,13 @@ export function MedicineCard({
     if (!expanded && match?.datasetMatch) loadAlternatives();
   };
 
+  const handleToggleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleToggle();
+    }
+  };
+
   const chips = [
     match?.composition && (
       <span key="comp" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-teal-50 border border-teal-100 text-teal-800 text-xs font-medium">
@@ -84,18 +91,7 @@ export function MedicineCard({
   ].filter(Boolean);
 
   return (
-    <section
-      className="card overflow-hidden transition-all duration-300"
-      onClick={handleToggle}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleToggle();
-        }
-      }}
-    >
+    <section className="card overflow-hidden transition-all duration-300">
       {/* Header - always visible */}
       <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
@@ -125,6 +121,8 @@ export function MedicineCard({
                 ? "bg-teal-50 text-teal-700"
                 : "text-slate-600 hover:bg-teal-50"
             }`}
+            onClick={handleToggle}
+            onKeyDown={handleToggleKeyDown}
             aria-expanded={expanded}
             aria-controls="medicine-details"
           >
