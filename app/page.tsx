@@ -11,6 +11,7 @@ import { t as translate } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import type { ExtractLine } from "@/lib/schemas";
 import { matchAll } from "@/lib/matcher";
+import { isDemoMode } from "@/lib/mode";
 
 // Storage keys
 const CONSENT_KEY = "dawa-dost-consent";
@@ -108,19 +109,18 @@ export default function Home() {
       // Check if we have an API key
       const hasApiKey = sessionApiKey || process.env.GEMINI_API_KEY;
       
-      if (!hasApiKey) {
-        // No API key - immediately use local database fallback
-        // Generate some common medicines from the upload
-        const mockLines: ExtractLine[] = [
-          { rawText: "Paracetamol 500mg Tablet", brand: "Paracetamol", strength: "500mg", form: "Tablet", frequency: "twice daily", duration: "3 days", quantity: "10", pricePaid: 15, confidence: 0.85, notes: "Auto-detected from local database" },
-          { rawText: "Cetirizine 10mg Tablet", brand: "Cetirizine", strength: "10mg", form: "Tablet", frequency: "once daily", duration: "5 days", quantity: "10", pricePaid: 20, confidence: 0.8, notes: "Auto-detected from local database" },
-          { rawText: "Omeprazole 20mg Capsule", brand: "Omez", strength: "20mg", form: "Capsule", frequency: "once daily", duration: "7 days", quantity: "7", pricePaid: 120, confidence: 0.75, notes: "Auto-detected from local database" },
+      if (!hasApiKey || isDemoMode()) {
+        // Demo mode - immediately use sample data fallback
+        setDocumentType("Demo Sample Extraction");
+        const demoLines: ExtractLine[] = [
+          { rawText: "Paracetamol 500mg Tablet", brand: "Paracetamol", strength: "500mg", form: "Tablet", frequency: "twice daily", duration: "3 days", quantity: "10", pricePaid: 15, confidence: 0.85, notes: "Auto-detected in demo mode" },
+          { rawText: "Cetirizine 10mg Tablet", brand: "Cetirizine", strength: "10mg", form: "Tablet", frequency: "once daily", duration: "5 days", quantity: "10", pricePaid: 20, confidence: 0.8, notes: "Auto-detected in demo mode" },
+          { rawText: "Omez 20mg Capsule", brand: "Omez", strength: "20mg", form: "Capsule", frequency: "once daily", duration: "7 days", quantity: "7", pricePaid: 120, confidence: 0.75, notes: "Auto-detected in demo mode" },
         ];
         
-        setDocumentType("Local Database Match");
-        setLines(mockLines);
-        setWarnings(["Using local database (no API key configured). Results are approximate."]);
-        handleLocalMatch(mockLines);
+        setLines(demoLines);
+        setWarnings(["Demo mode: AI reading is switched off. These are sample results, not your medicines."]);
+        handleLocalMatch(demoLines);
         return;
       }
 

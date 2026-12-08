@@ -170,6 +170,8 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
           <Image
             src={preview ?? ""}
             alt={t("previewTitle", lang)}
+            width={600}
+            height={400}
             className="w-full h-64 object-cover rounded-xl bg-slate-100"
           />
           <div className="p-6 space-y-4">
