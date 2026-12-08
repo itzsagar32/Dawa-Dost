@@ -1,23 +1,23 @@
 /**
  * app/api/extract/route.ts — Vision extraction.
- *
+ * 
  * Receives an image as base64 (never written to disk, never logged).
  * Calls the vision model exclusively through lib/llm.ts with a strict
  * system prompt that classifies the document and extracts medicine lines.
  * Returns zod-validated JSON:
  *   { documentType, lines: [{ rawText, brand, strength, form, frequency,
  *       duration, quantity, pricePaid, confidence, notes }], warnings: [] }
- *
+ * 
  * Route runtime must stay under ~10s on serverless.
- *
+ * 
  * SECURITY: No request body or image data is ever logged.
  * Rate limited per IP via lib/rateLimit to protect the API key.
  */
-
 import { NextResponse } from "next/server";
 import { callLLM, LLMUnavailableError } from "@/lib/llm";
 import { rateLimit } from "@/lib/rateLimit";
 import { extractSchema, type ExtractResult } from "@/lib/schemas";
+import { isDemoMode } from "@/lib/mode";
 
 const SYSTEM_PROMPT = `
 You are a careful medical document reader for an Indian audience.
@@ -56,11 +56,97 @@ FIELDS per line:
 - notes: any uncertainty or observation
 
 OUTPUT: { documentType, lines: [...], warnings: [] }
-` as const;
+`;
 
 const EXTRACTION_PROMPT = `
 Extract all medicine lines from this image. Follow the system prompt rules strictly. Return valid JSON only.
-` as const;
+`;
+
+const DEMO_PRESCRIPTION_RESULT: ExtractResult = {
+  documentType: "prescription",
+  lines: [
+    {
+      rawText: "Paracetamol 500mg Tablet",
+      brand: "Paracetamol",
+      strength: "500mg",
+      form: "Tablet",
+      frequency: "twice daily",
+      duration: "3 days",
+      quantity: "10",
+      pricePaid: 15,
+      confidence: 0.85,
+      notes: "Demo sample prescription",
+    },
+    {
+      rawText: "Cetirizine 10mg Tablet",
+      brand: "Cetirizine",
+      strength: "10mg",
+      form: "Tablet",
+      frequency: "once daily",
+      duration: "5 days",
+      quantity: "10",
+      pricePaid: 20,
+      confidence: 0.8,
+      notes: "Demo sample prescription",
+    },
+    {
+      rawText: "Omez 20mg Capsule",
+      brand: "Omez",
+      strength: "20mg",
+      form: "Capsule",
+      frequency: "once daily",
+      duration: "7 days",
+      quantity: "7",
+      pricePaid: 120,
+      confidence: 0.75,
+      notes: "Demo sample prescription",
+    },
+  ],
+  warnings: ["Demo mode: AI reading is switched off. These are sample results, not your medicines."],
+};
+
+const DEMO_BILL_RESULT: ExtractResult = {
+  documentType: "pharmacy_bill",
+  lines: [
+    {
+      rawText: "Paracetamol 500mg Tablet x 10",
+      brand: "Paracetamol",
+      strength: "500mg",
+      form: "Tablet",
+      frequency: "twice daily",
+      duration: "3 days",
+      quantity: "10",
+      pricePaid: 15,
+      confidence: 0.95,
+      notes: "Demo sample bill",
+    },
+    {
+      rawText: "Cetirizine 10mg Tablet x 10",
+      brand: "Cetirizine",
+      strength: "10mg",
+      form: "Tablet",
+      frequency: "once daily",
+      duration: "5 days",
+      quantity: "10",
+      pricePaid: 20,
+      confidence: 0.9,
+      notes: "Demo sample bill",
+    },
+    {
+      rawText: "Omez 20mg Capsule x 7",
+      brand: "Omez",
+      strength: "20mg",
+      form: "Capsule",
+      frequency: "once daily",
+      duration: "7 days",
+      quantity: "7",
+      pricePaid: 120,
+      confidence: 0.85,
+      notes: "Demo sample bill",
+    },
+  ],
+  warnings: ["Demo mode: AI reading is switched off. These are sample results, not your medicines."],
+};
 
 /**
  * Parse a string into a number, returning undefined if not a valid number.
@@ -122,8 +208,40 @@ export async function POST(req: Request): Promise<NextResponse> {
     // Never log the image or request body.
     const imageBase64: string = body.imageBase64;
 
+    // Validate MIME (data URL header) and cap payload size (~5 MB).
+    const dataUrlMatch = imageBase64.match(/^data:image\/(jpeg|png|webp);base64,/);
+    if (!dataUrlMatch) {
+      return NextResponse.json(
+        { error: "Only JPEG, PNG, or WEBP images are supported." },
+        { status: 400 }
+      );
+    }
+    const maxBytes = 5 * 1024 * 1024; // 5 MB
+    const approxBytes = Math.ceil((imageBase64.length * 3) / 4);
+    if (approxBytes > maxBytes) {
+      return NextResponse.json(
+        { error: "Image too large. Maximum 5 MB." },
+        { status: 413 }
+      );
+    }
+
     // Session-only user-provided API key (never stored server-side).
     const apiKey = req.headers.get("x-session-api-key") || undefined;
+
+    // Demo mode: return sample extraction without calling any AI provider
+    if (isDemoMode()) {
+      // Use the request to determine if it's a bill or prescription
+      // For demo, we'll alternate or use a fixed sample
+      const isBill = imageBase64.includes("bill") || Math.random() > 0.5;
+      const result = isBill ? DEMO_BILL_RESULT : DEMO_PRESCRIPTION_RESULT;
+
+      return NextResponse.json(result, {
+        headers: {
+          "X-RateLimit-Remaining": String(limit.remaining),
+          "X-RateLimit-Reset": String(limit.resetAt),
+        },
+      });
+    }
 
     let result: ExtractResult;
     try {

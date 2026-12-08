@@ -53,3 +53,4 @@ node_modules/
 
 data/medicines.json
 data/compositions.json
+coverage/

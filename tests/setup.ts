@@ -2,6 +2,7 @@
  * tests/setup.ts — configure matcher data from the .br files before tests run.
  */
 import { configureMatchData } from "@/lib/matcher";
+import "@testing-library/jest-dom/vitest";
 import fs from "fs";
 import path from "path";
 import zlib from "zlib";

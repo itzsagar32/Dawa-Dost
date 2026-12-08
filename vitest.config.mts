@@ -7,8 +7,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   test: {
     globals: true,
-    environment: "node",
-    include: ["tests/**/*.test.ts"],
+    environment: "jsdom",
+    include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["./tests/setup.ts"],
     pool: "threads",
     coverage: {
@@ -20,6 +20,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@/lib": join(__dirname, "lib"),
+      "@": join(__dirname),
     },
   },
 });
