@@ -75,6 +75,7 @@ flowchart TD
 
 | Limitation | Details |
 |---|---|
+| **Demo mode by default** | When no `GEMINI_API_KEY` is configured (or `DEMO_MODE=true`), the app runs in demo mode: AI reading is switched off and sample results are shown instead of your uploaded image. Set `GEMINI_API_KEY` (and optionally `FALLBACK_API_KEY`) in `.env` to enable live image reading via Gemini Vision. |
 | **OCR accuracy** | Depends on image quality — flat paper, good light, no shadows (see tip). Blurry or handwritten‑heavy images may yield low confidence. |
 | **Language coverage** | Real Hindi/Bengali dictionary entries are commented out — only English UI is fully functional today. |
 | **Gemini quota** | Free tier has request limits; exceeded quota shows fallback UI with sample‑button workaround. |

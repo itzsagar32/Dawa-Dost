@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { t, getLang, setLang } from "@/lib/i18n";
 import { resizeAndCompress, isAcceptedFile } from "@/lib/image";
+import { getPrivacyText } from "@/lib/mode";
 import Image from "next/image";
 
 export interface UploadCardProps {
@@ -158,6 +159,9 @@ export function UploadCard({ onImage, onSamplePrescription, onSampleBill, lang, 
           </label>
           <p className="text-center text-teal-600 text-sm mt-2">
             Or drag and drop a photo
+          </p>
+          <p className="text-center text-xs text-slate-500 mt-3">
+            {getPrivacyText(lang)}
           </p>
         </div>
       ) : (

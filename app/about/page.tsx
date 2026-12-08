@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { t } from "@/lib/i18n";
+import type { Lang } from "@/lib/i18n";
+import { getPrivacyText } from "@/lib/mode";
 
 export const metadata: Metadata = {
   title: "About Dawa Dost",
@@ -6,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
+  const lang: Lang = "en";
   return (
     <main className="min-h-screen px-4 py-8 max-w-3xl mx-auto">
       <h1 className="text-2xl font-bold text-slate-900 mb-6">About Dawa Dost</h1>
@@ -46,9 +50,9 @@ export default function AboutPage() {
       </section>
 
       <section className="mb-6">
-        <h2 className="text-lg font-bold text-slate-800 mb-2">Privacy</h2>
+        <h2 className="text-lg font-bold text-slate-800 mb-2">{t("aboutPrivacy", lang)}</h2>
         <p className="text-slate-700 leading-relaxed">
-          Images are processed in memory and never stored or logged.
+          {getPrivacyText(lang)}
         </p>
       </section>
     </main>
