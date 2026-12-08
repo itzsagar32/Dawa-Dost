@@ -12,12 +12,17 @@ const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
 
-// Server-side only: read and decompress .json.br files
-export async function loadData(): Promise<{
-  medicines: Array<{ brand: string; compositionKey: string; priceApprox: number; packSize: string | null }>;
-  janaushadhi: Array<{ brand: string; compositionKey: string; priceApprox: number; packSize: string | null }>;
-  compositions: Record<string, { salts: string[]; strengths: string[]; form: string }>;
-}> {
+import type { CompositionRecord, Dataset, ParsedDataset } from "./types";
+import {
+  expandJanAushadhiRow,
+  expandMedicineRow,
+} from "./dataset-utils";
+
+/**
+ * Read and decompress .json.br files from the data directory.
+ * Returns the raw dataset without any parsing.
+ */
+export async function loadData(): Promise<Dataset> {
   const dataDir = path.join(process.cwd(), "data");
 
   // Read medicines.json.br
@@ -27,7 +32,7 @@ export async function loadData(): Promise<{
   }
   const medicinesBr = fs.readFileSync(medicinesBrPath);
   const medicinesDecompressed = zlib.brotliDecompressSync(medicinesBr);
-  const medicines: any[] = JSON.parse(medicinesDecompressed.toString("utf8"));
+  const medicines = JSON.parse(medicinesDecompressed.toString("utf8")) as any[];
 
   // Read janaushadhi.json.br
   const jaBrPath = path.join(dataDir, "janaushadhi.json.br");
@@ -36,7 +41,7 @@ export async function loadData(): Promise<{
   }
   const jaBr = fs.readFileSync(jaBrPath);
   const jaDecompressed = zlib.brotliDecompressSync(jaBr);
-  const janaushadhi: any[] = JSON.parse(jaDecompressed.toString("utf8"));
+  const janaushadhi = JSON.parse(jaDecompressed.toString("utf8")) as any[];
 
   // Read compositions.json.br
   const compBrPath = path.join(dataDir, "compositions.json.br");
@@ -45,7 +50,19 @@ export async function loadData(): Promise<{
   }
   const compBr = fs.readFileSync(compBrPath);
   const compDecompressed = zlib.brotliDecompressSync(compBr);
-  const compositions: Record<string, any> = JSON.parse(compDecompressed.toString("utf8"));
+  const compositions = JSON.parse(compDecompressed.toString("utf8")) as Record<string, CompositionRecord>;
 
   return { medicines, janaushadhi, compositions };
+}
+
+/**
+ * Load data and expand rows with parsed salt/strength/form fields.
+ */
+export async function loadParsedDataset(): Promise<ParsedDataset> {
+  const data = await loadData();
+
+  const medicines = (data.medicines ?? []).map(expandMedicineRow);
+  const janaushadhi = (data.janaushadhi ?? []).map(expandJanAushadhiRow);
+
+  return { medicines, janaushadhi, compositions: data.compositions };
 }

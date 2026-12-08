@@ -56,8 +56,6 @@ export default function Home() {
   });
   const [isManualMode, setIsManualMode] = useState(false);
   const [matchedData, setMatchedData] = useState<any[]>([]);
-  // Demo banner is shown whenever the app is in demo mode and is not dismissible.
-  const showDemoBanner = isDemoMode();
 
   const handleAccept = useCallback(() => {
     try {
@@ -228,16 +226,6 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50">
       <DisclaimerBar lang={lang} />
       <div className="max-w-4xl mx-auto px-4 py-4">
-        {showDemoBanner && (
-          <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl" role="alert">
-            <div className="flex items-start gap-3">
-              <span className="text-amber-600 text-xl">⚠️</span>
-              <div>
-                <p className="font-semibold text-amber-800">{t("demoModeBanner", lang)}</p>
-              </div>
-            </div>
-          </div>
-        )}
         {mode === "quota" ? (
           <QuotaFallback
             lang={lang}

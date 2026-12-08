@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { checkSafetyGuard } from "@/lib/llm";
+import { checkSafetyGuard } from "@/lib/safety";
 
 describe("safety guard", () => {
   test("rejects output mentioning a price", () => {
